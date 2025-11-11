@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff-aggregator
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bff-aggregator
+  template:
+    metadata:
+      labels:
+        app: bff-aggregator
+    spec:
+      containers:
+      - name: bff-aggregator
+        image: bff-aggregator:latest
+        ports:
+        - containerPort: 8083
+        env:
+        - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+          value: http://eureka-server:8761/eureka/
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8083
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8083
+          initialDelaySeconds: 60
+          periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff-aggregator
+spec:
+  selector:
+    app: bff-aggregator
+  ports:
+  - port: 8083
+    targetPort: 8083
+  type: ClusterIP

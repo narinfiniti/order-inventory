@@ -1,0 +1,207 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+  cloud:
+    gateway:
+      routes:
+        # Eureka Dashboard
+        - id: eureka-server
+          # Forward Eureka UI via Gateway. Default to localhost for non-docker dev; overridden in docker-compose to eureka-server:8761
+          uri: ${EUREKA_UI_FORWARD_URL:http://localhost:8761}
+          predicates:
+            - Path=/eureka/**
+          filters:
+            - RewritePath=/eureka(?<segment>/?.*), ${segment}
+
+        # BFF Aggregator Swagger UI and API docs
+        - id: bff-aggregator-swagger-ui
+          uri: lb://bff-aggregator
+          predicates:
+            - Path=/aggregator/swagger-ui/**
+          filters:
+            - StripPrefix=1
+        
+        - id: bff-aggregator-swagger-ui-html
+          uri: lb://bff-aggregator
+          predicates:
+            - Path=/aggregator/swagger-ui.html
+          filters:
+            - RewritePath=/aggregator/swagger-ui.html, /swagger-ui.html
+            - "RewriteResponseHeader=Location, ^/webjars/(.*), /aggregator/webjars/$\\{1}"
+        
+        - id: bff-aggregator-webjars
+          uri: lb://bff-aggregator
+          predicates:
+            - Path=/aggregator/webjars/**
+          filters:
+            - StripPrefix=1
+        
+        - id: bff-aggregator-api-docs
+          uri: lb://bff-aggregator
+          predicates:
+            - Path=/aggregator/v3/api-docs/**
+          filters:
+            - StripPrefix=1
+        
+        # BFF Orchestrator Swagger UI and API docs
+        - id: bff-orchestrator-swagger-ui
+          uri: lb://bff-orchestrator
+          predicates:
+            - Path=/orchestrator/swagger-ui/**
+          filters:
+            - StripPrefix=1
+        
+        - id: bff-orchestrator-swagger-ui-html
+          uri: lb://bff-orchestrator
+          predicates:
+            - Path=/orchestrator/swagger-ui.html
+          filters:
+            - RewritePath=/orchestrator/swagger-ui.html, /swagger-ui.html
+            - "RewriteResponseHeader=Location, ^/webjars/(.*), /orchestrator/webjars/$\\{1}"
+        
+        - id: bff-orchestrator-webjars
+          uri: lb://bff-orchestrator
+          predicates:
+            - Path=/orchestrator/webjars/**
+          filters:
+            - StripPrefix=1
+        
+        - id: bff-orchestrator-api-docs
+          uri: lb://bff-orchestrator
+          predicates:
+            - Path=/orchestrator/v3/api-docs/**
+          filters:
+            - StripPrefix=1
+
+        # All read (GET) operations are handled by the BFF Aggregator so reads can scale independently
+        - id: bff-aggregator-orders
+          uri: lb://bff-aggregator
+          predicates:
+            - Method=GET
+            - Path=/api/orders/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+        - id: bff-aggregator-inventory
+          uri: lb://bff-aggregator
+          predicates:
+            - Method=GET
+            - Path=/api/inventory/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+
+        # Saga status/event streams (read) are handled by the BFF Orchestrator
+        - id: bff-orchestrator-sagas-get
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=GET
+            - Path=/api/sagas/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+
+        # All mutation operations are handled by the BFF Orchestrator
+        - id: bff-orchestrator-orders-write
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=POST
+            - Path=/api/orders/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+        - id: bff-orchestrator-orders-put
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=PUT
+            - Path=/api/orders/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+        - id: bff-orchestrator-orders-delete
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=DELETE
+            - Path=/api/orders/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+        - id: bff-orchestrator-orders-patch
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=PATCH
+            - Path=/api/orders/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+
+        - id: bff-orchestrator-inventory-post
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=POST
+            - Path=/api/inventory/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+        - id: bff-orchestrator-inventory-put
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=PUT
+            - Path=/api/inventory/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+        - id: bff-orchestrator-inventory-delete
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=DELETE
+            - Path=/api/inventory/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+                # Using default RedisRateLimiter settings; override via global configuration if needed
+        - id: bff-orchestrator-inventory-patch
+          uri: lb://bff-orchestrator
+          predicates:
+            - Method=PATCH
+            - Path=/api/inventory/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@clientIpKeyResolver}"
+                # Using default RedisRateLimiter settings; override via global configuration if needed
+      discovery:
+        locator:
+          enabled: true
+          lowerCaseServiceId: true
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    preferIpAddress: true
+
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"

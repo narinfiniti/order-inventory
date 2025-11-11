@@ -1,0 +1,48 @@
+server:
+  port: 8082
+
+spring:
+  config:
+    import: optional:file:/config/
+  application:
+    name: inventory-service
+  r2dbc:
+    url: ${SPRING_R2DBC_URL:r2dbc:postgresql://localhost:5432/inventorydb}
+    username: ${SPRING_R2DBC_USERNAME:inventory_user}
+    password: ${SPRING_R2DBC_PASSWORD:inventory_pass}
+  sql:
+    init:
+      mode: never
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${SPRING_KAFKA_CONSUMER_GROUP:inventory-service}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    preferIpAddress: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"
+  endpoint:
+    prometheus:
+      enabled: true
+
+saga:
+  topics:
+    order-created: order.created
+    inventory-reservation-completed: inventory.reservation.completed
+    saga-completed: saga.completed
+    inventory-deduct: inventory.deduct

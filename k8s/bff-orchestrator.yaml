@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bff-orchestrator
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bff-orchestrator
+  template:
+    metadata:
+      labels:
+        app: bff-orchestrator
+    spec:
+      containers:
+      - name: bff-orchestrator
+        image: bff-orchestrator:latest
+        ports:
+        - containerPort: 8084
+        env:
+        - name: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
+          value: http://eureka-server:8761/eureka/
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: kubernetes.docker.internal:9092
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8084
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8084
+          initialDelaySeconds: 60
+          periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bff-orchestrator
+spec:
+  selector:
+    app: bff-orchestrator
+  ports:
+  - port: 8084
+    targetPort: 8084
+  type: ClusterIP

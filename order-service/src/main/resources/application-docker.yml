@@ -1,0 +1,22 @@
+spring:
+  r2dbc:
+    url: ${SPRING_R2DBC_URL:r2dbc:postgresql://postgres:5432/orderdb}
+    username: ${SPRING_R2DBC_USERNAME:order_user}
+    password: ${SPRING_R2DBC_PASSWORD:order_pass}
+  sql:
+    init:
+      mode: never
+
+# keep actuator exposure
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"
+
+saga:
+  topics:
+    order-created: order.created
+    inventory-reservation-completed: inventory.reservation.completed
+    saga-completed: saga.completed
+    inventory-deduct: inventory.deduct
